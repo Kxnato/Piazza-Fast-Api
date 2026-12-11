@@ -37,3 +37,5 @@ piazza.db
 # OS
 .DS_Store
 Thumbs.db
+# Packaging
+*.egg-info/
