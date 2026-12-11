@@ -1,8 +1,8 @@
-from pydantic import BaseModel, EmailStr, Field
+﻿from pydantic import BaseModel, EmailStr, Field
 
 
 class UserRegister(BaseModel):
-    email: EmailStr = Field(..., min_length=1)
+    email: EmailStr = Field(...)
     password: str = Field(..., min_length=8)
 
 

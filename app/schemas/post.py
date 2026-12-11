@@ -1,7 +1,11 @@
+﻿"""Request/response schemas for posts and topic endpoints."""
+
 from datetime import datetime
 from typing import List, Optional
 
 from pydantic import BaseModel, Field, field_validator
+
+from app.schemas.comment import CommentResponse
 
 VALID_TOPICS = {"Politics", "Health", "Sport", "Tech"}
 
@@ -24,10 +28,13 @@ class PostCreate(BaseModel):
     def validate_topics(cls, v: List[str]) -> List[str]:
         if not v:
             raise ValueError("at least one topic required")
+        cleaned = []
         for topic in v:
             if topic not in VALID_TOPICS:
                 raise ValueError(f"invalid topic: {topic}")
-        return v
+            if topic not in cleaned:
+                cleaned.append(topic)
+        return cleaned
 
     @field_validator("expires_at")
     @classmethod
@@ -37,39 +44,9 @@ class PostCreate(BaseModel):
         return v
 
 
-class PostTopicFilter(BaseModel):
-    topic: Optional[str] = None
-    status: Optional[str] = None
-
-    @field_validator("topic")
-    @classmethod
-    def validate_topic(cls, v: Optional[str]) -> Optional[str]:
-        if v is not None and v not in VALID_TOPICS:
-            raise ValueError(f"invalid topic: {v}")
-        return v
-
-    @field_validator("status")
-    @classmethod
-    def validate_status(cls, v: Optional[str]) -> Optional[str]:
-        if v is not None and v not in {"Live", "Expired"}:
-            raise ValueError("status must be 'Live' or 'Expired'")
-        return v
-
-
 class ReactionCount(BaseModel):
     likes: int = 0
     dislikes: int = 0
-
-
-class CommentResponse(BaseModel):
-    id: int
-    author_id: int
-    author_email: str
-    body: str
-    created_at: str
-
-    class Config:
-        from_attributes = True
 
 
 class PostResponse(BaseModel):

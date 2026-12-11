@@ -1,8 +1,9 @@
-"""Authentication routes."""
+﻿"""Authentication routes."""
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
+from app.core.auth import authenticate_user, create_access_token, create_user, get_user_by_email
 from app.core.database import get_db
 from app.core.dependencies import get_current_user
 from app.models.user import User
@@ -11,31 +12,37 @@ from app.schemas.auth import Token, UserLogin, UserPublic, UserRegister
 router = APIRouter(prefix="/auth", tags=["authentication"])
 
 
-def _not_implemented() -> HTTPException:
-    return HTTPException(
-        status_code=status.HTTP_501_NOT_IMPLEMENTED,
-        detail="Authentication is not implemented yet",
-    )
-
-
 @router.post("/register", response_model=UserPublic, status_code=status.HTTP_201_CREATED)
 def register(user_data: UserRegister, db: Session = Depends(get_db)) -> UserPublic:
-    """Register a new user (409 when the email is already taken)."""
-    # TODO: call create_user and return UserPublic.
-    raise _not_implemented()
+    existing = get_user_by_email(db, user_data.email)
+    if existing:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Email already registered",
+        )
+    user = create_user(db, user_data.email, user_data.password)
+    return UserPublic(id=user.id, email=user.email, created_at=user.created_at.isoformat())
 
 
 @router.post("/login", response_model=Token)
 def login(credentials: UserLogin, db: Session = Depends(get_db)) -> Token:
-    """Authenticate a user and return a Bearer access token."""
-    # TODO: authenticate, create_access_token({"sub": user.id}), return Token.
-    raise _not_implemented()
+    user = authenticate_user(db, credentials.email, credentials.password)
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Incorrect email or password",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    token = create_access_token({"sub": user.id})
+    return Token(access_token=token, token_type="bearer")
 
 
 @router.get("/me", response_model=UserPublic)
 def get_current_user_info(
     current_user: User = Depends(get_current_user),
 ) -> UserPublic:
-    """Return the profile of the authenticated user."""
-    # TODO: return UserPublic built from current_user.
-    raise _not_implemented()
+    return UserPublic(
+        id=current_user.id,
+        email=current_user.email,
+        created_at=current_user.created_at.isoformat(),
+    )

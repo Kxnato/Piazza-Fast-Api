@@ -1,61 +1,74 @@
-"""Password hashing, JWT helpers, and user persistence.
+﻿"""Password hashing, JWT helpers, and user persistence."""
 
-The functions below are placeholders so the rest of the application can be
-wired up. Implement them during Milestone 2 (auth & core logic).
-"""
-
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 
+from jose import JWTError, jwt
+from passlib.context import CryptContext
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.models.user import User
+
+pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+
+
+def _utc_now() -> datetime:
+    return datetime.now(timezone.utc)
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
-    """Return True when ``plain_password`` matches ``hashed_password``."""
-    # TODO: use passlib CryptContext to verify the password.
-    raise NotImplementedError
+    return pwd_context.verify(plain_password, hashed_password)
 
 
 def get_password_hash(password: str) -> str:
-    """Hash a plaintext password for storage."""
-    # TODO: use passlib CryptContext to hash the password.
-    raise NotImplementedError
+    return pwd_context.hash(password)
 
 
 def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -> str:
-    """Create a signed JWT containing ``data`` and an expiry claim."""
-    # TODO: add the exp claim and encode with python-jose.
-    # Remember that python-jose >= 3.3 requires the "sub" claim to be a string.
-    raise NotImplementedError
+    settings = get_settings()
+    to_encode = data.copy()
+    expire = _utc_now() + (expires_delta or timedelta(minutes=settings.jwt_access_token_expire_minutes))
+    to_encode["exp"] = expire
+    # python-jose requires sub to be a string
+    if "sub" in to_encode:
+        to_encode["sub"] = str(to_encode["sub"])
+    return jwt.encode(to_encode, settings.jwt_secret_key, algorithm=settings.jwt_algorithm)
 
 
 def decode_access_token(token: str) -> Optional[dict]:
-    """Decode a JWT, returning None when it is invalid or expired."""
-    # TODO: decode with python-jose and swallow JWTError.
-    raise NotImplementedError
+    settings = get_settings()
+    try:
+        payload = jwt.decode(token, settings.jwt_secret_key, algorithms=[settings.jwt_algorithm])
+        return payload
+    except JWTError:
+        return None
 
 
 def get_user_by_email(db: Session, email: str) -> Optional[User]:
-    """Look up a user by email address."""
-    # TODO: query the User table.
-    raise NotImplementedError
+    return db.query(User).filter(User.email == email).first()
 
 
 def get_user_by_id(db: Session, user_id: int) -> Optional[User]:
-    """Look up a user by primary key."""
-    # TODO: query the User table.
-    raise NotImplementedError
-
-
-def authenticate_user(db: Session, email: str, password: str) -> Optional[User]:
-    """Return the user when the credentials are valid, otherwise None."""
-    # TODO: combine get_user_by_email and verify_password.
-    raise NotImplementedError
+    return db.query(User).filter(User.id == user_id).first()
 
 
 def create_user(db: Session, email: str, password: str) -> User:
-    """Persist a new user with a hashed password."""
-    # TODO: hash the password, insert the user, commit, and refresh.
-    raise NotImplementedError
+    user = User(
+        email=email,
+        password_hash=get_password_hash(password),
+        created_at=_utc_now(),
+    )
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+    return user
+
+
+def authenticate_user(db: Session, email: str, password: str) -> Optional[User]:
+    user = get_user_by_email(db, email)
+    if not user:
+        return None
+    if not verify_password(password, user.password_hash):
+        return None
+    return user
