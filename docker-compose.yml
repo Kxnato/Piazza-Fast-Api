@@ -1,0 +1,27 @@
+version: "3.8"
+
+services:
+  piazza-api:
+    build: .
+    container_name: piazza-api
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=sqlite:///./data/piazza.db
+      - JWT_SECRET_KEY=${JWT_SECRET_KEY:-change-me-in-production-use-strong-secret}
+      - JWT_ALGORITHM=HS256
+      - JWT_ACCESS_TOKEN_EXPIRE_MINUTES=30
+      - DEBUG=false
+    volumes:
+      - piazza-data:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  piazza-data:
+    driver: local
