@@ -3,7 +3,7 @@
 from datetime import datetime, timezone
 from typing import List, Optional
 
-from fastapi import HTTPException, status
+from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from app.models.comment import Comment
@@ -22,7 +22,6 @@ def _utc_now() -> datetime:
 
 
 def _as_utc(dt: datetime) -> datetime:
-    """Normalize a datetime to UTC. Naive datetimes are treated as UTC."""
     if dt.tzinfo is None:
         return dt.replace(tzinfo=timezone.utc)
     return dt.astimezone(timezone.utc)
@@ -35,7 +34,6 @@ def parse_topics(topics_str: str) -> List[str]:
 
 
 def serialize_topics(topics: List[str]) -> str:
-    # Preserve order but remove duplicates
     seen = set()
     ordered = []
     for t in topics:
@@ -47,32 +45,25 @@ def serialize_topics(topics: List[str]) -> str:
 
 def get_post_status(post: Post, current_time: Optional[datetime] = None) -> str:
     now = _as_utc(current_time) if current_time else _utc_now()
-    expires_at = _as_utc(post.expires_at)
-    return "Expired" if now >= expires_at else "Live"
+    return "Expired" if now >= _as_utc(post.expires_at) else "Live"
 
 
 def _ensure_post_exists(post: Optional[Post]) -> Post:
     if post is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Post not found")
+        raise HTTPException(status_code=404, detail="Post not found")
     return post
 
 
 def _ensure_live(post: Post, current_time: Optional[datetime] = None) -> None:
     if get_post_status(post, current_time) == "Expired":
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Post has expired and cannot be modified",
-        )
+        raise HTTPException(status_code=409, detail="Post has expired")
 
 
 def create_post(db: Session, post_data: PostCreate, author: User, current_time: Optional[datetime] = None) -> Post:
     now = _as_utc(current_time) if current_time else _utc_now()
     expires_at = _as_utc(post_data.expires_at)
     if expires_at <= now:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail="expires_at must be in the future",
-        )
+        raise HTTPException(status_code=422, detail="expires_at must be in the future")
 
     post = Post(
         author_id=author.id,
@@ -102,13 +93,10 @@ def get_posts(
     query = db.query(Post)
 
     if topic_filter:
-        # topics stored as comma-separated exact names
-        like_pattern = f"%{topic_filter}%"
-        query = query.filter(Post.topics.like(like_pattern))
+        query = query.filter(Post.topics.like(f"%{topic_filter}%"))
 
     posts = query.order_by(Post.created_at.desc(), Post.id.asc()).all()
 
-    # Exact topic match (avoid Tech matching "Techno" if that ever existed)
     if topic_filter:
         posts = [p for p in posts if topic_filter in parse_topics(p.topics)]
 
@@ -140,23 +128,17 @@ def set_reaction(
     _ensure_live(post, current_time)
 
     if post.author_id == user_id:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Authors cannot react to their own posts",
-        )
+        raise HTTPException(status_code=403, detail="Authors cannot react to their own posts")
 
     existing = db.query(Reaction).filter(Reaction.post_id == post_id, Reaction.user_id == user_id).first()
     now = _as_utc(current_time) if current_time else _utc_now()
 
     if existing is None:
-        reaction = Reaction(user_id=user_id, post_id=post_id, value=reaction_data.value, created_at=now)
-        db.add(reaction)
-        db.commit()
+        db.add(Reaction(user_id=user_id, post_id=post_id, value=reaction_data.value, created_at=now))
     elif existing.value != reaction_data.value:
         existing.value = reaction_data.value
         existing.created_at = now
-        db.commit()
-    # same reaction -> no-op (do not increase count)
+    db.commit()
 
     counts = get_reaction_counts(db, post_id)
     counts["user_reaction"] = get_user_reaction(db, post_id, user_id)
@@ -174,12 +156,7 @@ def add_comment(
     _ensure_live(post, current_time)
 
     now = _as_utc(current_time) if current_time else _utc_now()
-    comment = Comment(
-        author_id=user_id,
-        post_id=post_id,
-        body=comment_data.body.strip(),
-        created_at=now,
-    )
+    comment = Comment(author_id=user_id, post_id=post_id, body=comment_data.body.strip(), created_at=now)
     db.add(comment)
     db.commit()
     db.refresh(comment)
@@ -187,12 +164,7 @@ def add_comment(
 
 
 def get_comments(db: Session, post_id: int) -> List[Comment]:
-    return (
-        db.query(Comment)
-        .filter(Comment.post_id == post_id)
-        .order_by(Comment.created_at.asc(), Comment.id.asc())
-        .all()
-    )
+    return db.query(Comment).filter(Comment.post_id == post_id).order_by(Comment.created_at, Comment.id).all()
 
 
 def get_most_active_post(
@@ -209,7 +181,6 @@ def get_most_active_post(
         counts = get_reaction_counts(db, post.id)
         activity = counts["likes"] + counts["dislikes"]
         created = _as_utc(post.created_at)
-        # sort key: activity desc, created_at desc, id asc
         return (-activity, -created.timestamp(), post.id)
 
     candidates.sort(key=score)

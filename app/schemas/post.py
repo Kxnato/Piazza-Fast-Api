@@ -1,9 +1,7 @@
-﻿"""Request/response schemas for posts and topic endpoints."""
+﻿from datetime import datetime
+from typing import List
 
-from datetime import datetime
-from typing import List, Optional
-
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, ConfigDict
 
 from app.schemas.comment import CommentResponse
 
@@ -62,8 +60,7 @@ class PostResponse(BaseModel):
     reactions: ReactionCount
     comments: List[CommentResponse]
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class MostActivePostResponse(BaseModel):

@@ -17,7 +17,6 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title=settings.app_name,
-    description="Piazza discussion platform API built with FastAPI",
     version="0.1.0",
     debug=settings.debug,
     lifespan=lifespan,

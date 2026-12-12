@@ -30,7 +30,6 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -
     to_encode = data.copy()
     expire = _utc_now() + (expires_delta or timedelta(minutes=settings.jwt_access_token_expire_minutes))
     to_encode["exp"] = expire
-    # python-jose requires sub to be a string
     if "sub" in to_encode:
         to_encode["sub"] = str(to_encode["sub"])
     return jwt.encode(to_encode, settings.jwt_secret_key, algorithm=settings.jwt_algorithm)

@@ -1,4 +1,4 @@
-﻿[project]
+[project]
 name = "piazza-fastapi"
 version = "0.1.0"
 description = "Piazza discussion platform backend with FastAPI"

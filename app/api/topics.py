@@ -1,6 +1,4 @@
-﻿"""Topic-related routes."""
-
-from fastapi import APIRouter, Depends, HTTPException, status
+﻿from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -19,10 +17,7 @@ def get_most_active_post_endpoint(
     db: Session = Depends(get_db),
 ) -> MostActivePostResponse:
     if topic not in VALID_TOPICS:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=f"Invalid topic. Must be one of: {', '.join(sorted(VALID_TOPICS))}",
-        )
+        raise HTTPException(status_code=422, detail=f"Invalid topic. Must be one of: {', '.join(sorted(VALID_TOPICS))}")
 
     post = get_most_active_post(db, topic)
     if post is None:

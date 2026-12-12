@@ -43,5 +43,5 @@ def get_db_context() -> Generator[Session, None, None]:
 
 
 def init_db() -> None:
-    from app.models import user, post, reaction, comment  # noqa: F401
+    from app.models import user, post, reaction, comment
     Base.metadata.create_all(bind=engine)
