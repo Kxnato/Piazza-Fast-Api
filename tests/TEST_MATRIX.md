@@ -55,3 +55,23 @@
 - Date: 2026-12-12
 - Command: `python -m pytest -q`
 - Result: `24 passed, 7 warnings in 8.81s` (warnings are dependency deprecations: httpx/starlette testclient, Pydantic class-based config, Starlette 422 constant name)
+
+## Phase 5 manifest checks (no cluster required)
+
+| Area | Test |
+|---|---|
+| Kustomization includes ConfigMap/PVC/Deployment/Service, excludes placeholder Secret | `tests/test_k8s_manifests.py::test_kustomization_resources_and_labels` |
+| `DATABASE_URL` points at absolute PVC path (`/data/piazza.db`) and hides the JWT secret | `tests/test_k8s_manifests.py::test_configmap_uses_absolute_pvc_database_path` |
+| 1 replica, `Recreate`, config/secret env refs, `/data` PVC mount, `/health` probes | `tests/test_k8s_manifests.py::test_deployment_single_replica_recreate_and_pvc` |
+| Pod UID/GID 1000 matches the image user; container hardening | `tests/test_k8s_manifests.py::test_deployment_security_context_matches_image_uid` |
+| Service is `LoadBalancer` on port 80 -> 8000 with the correct selector | `tests/test_k8s_manifests.py::test_service_is_load_balancer_on_port_80` |
+| PVC is 1Gi `ReadWriteOnce` | `tests/test_k8s_manifests.py::test_pvc_is_single_writer_volume` |
+| Example Secret contains only a placeholder and is not applied by kustomize | `tests/test_k8s_manifests.py::test_secret_example_is_placeholder_only` |
+
+## Phase 5 result (local run)
+- Date: 2026-12-12
+- Command: `python -m pytest -q`
+- Result: `31 passed, 1 warning in 7.71s`
+- Manifest build: `kubectl kustomize k8s/` completed successfully.
+- Smoke helper: `seed` + `verify` passed against a local server, and `verify` passed again after restarting the server against the same SQLite file (simulated Pod replacement).
+- Container check: `docker build -t piazza-fastapi:phase5-local .` succeeded; the container ran as `uid=1000(appuser) gid=1000(appuser)`, reached `healthy`, and `verify` passed after deleting/recreating the container with the same named volume mounted at `/data`.

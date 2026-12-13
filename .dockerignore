@@ -1,4 +1,4 @@
-# Git
+﻿# Git
 .git
 .gitignore
 
@@ -7,29 +7,35 @@ __pycache__/
 *.py[cod]
 *$py.class
 *.so
+.Python
 .pytest_cache/
 .coverage
 htmlcov/
 .tox/
+.mypy_cache/
+.ruff_cache/
 .venv/
 venv/
 env/
 
-# IDE
+# IDE/editor
 .idea/
 .vscode/
 *.swp
 *.swo
 
-# Environment
+# Environment / secrets
 .env
-.env.local
-*.env
+.env.*
+!.env.example
+*.pem
+*.key
 
-# Database
+# Local data / databases
 *.db
 *.sqlite
 *.sqlite3
+data/
 piazza.db
 
 # Logs
@@ -39,19 +45,21 @@ piazza.db
 .DS_Store
 Thumbs.db
 
-# Tests
+# Tests and dev-only files
 tests/
-*.pytest_cache/
+development-log.md
 
-# Documentation
-*.md
-!README.md
-
-# Docker
+# Docker / local infra (not needed in image)
 .docker/
 docker-compose*.yml
 Dockerfile*
+.dockerignore
 
 # CI/CD
 .github/
 .gitlab-ci.yml
+
+# Build artifacts
+build/
+dist/
+*.egg-info/

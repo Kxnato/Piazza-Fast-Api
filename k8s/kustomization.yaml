@@ -5,14 +5,19 @@ namespace: piazza
 
 resources:
   - namespace.yaml
-  - secret.yaml
+  - configmap.yaml
   - pvc.yaml
   - deployment.yaml
   - service.yaml
+  # piazza-secrets is intentionally NOT listed here. Create it out-of-band
+  # from k8s/secret.example.yaml so a placeholder never overwrites the real
+  # JWT_SECRET_KEY in the cluster.
 
-commonLabels:
-  app: piazza-api
-  managed-by: kustomize
+labels:
+  - pairs:
+      app: piazza-api
+      managed-by: kustomize
+    includeSelectors: false
 
 images:
   - name: YOUR_DOCKERHUB_USERNAME/piazza-fastapi

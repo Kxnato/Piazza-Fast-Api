@@ -31,6 +31,12 @@ piazza.db
 # Docker
 .docker/
 
+# Kubernetes local secrets and smoke-test state
+k8s/secret.yaml
+k8s/secrets.env
+k8s/*.local.yaml
+k8s-smoke-state.json
+
 # Logs
 *.log
 

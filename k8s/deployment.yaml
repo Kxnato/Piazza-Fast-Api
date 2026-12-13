@@ -6,9 +6,12 @@ metadata:
   labels:
     app: piazza-api
 spec:
+  # SQLite is a single-writer file database: one replica only.
   replicas: 1
+  # Recreate avoids two Pods mounting the same ReadWriteOnce PVC at once.
   strategy:
     type: Recreate
+  revisionHistoryLimit: 5
   selector:
     matchLabels:
       app: piazza-api
@@ -17,6 +20,15 @@ spec:
       labels:
         app: piazza-api
     spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: piazza-api
           image: YOUR_DOCKERHUB_USERNAME/piazza-fastapi:v1.0.0
@@ -25,19 +37,24 @@ spec:
             - containerPort: 8000
               name: http
           envFrom:
+            - configMapRef:
+                name: piazza-config
             - secretRef:
                 name: piazza-secrets
-          env:
-            - name: DEBUG
-              value: "false"
           volumeMounts:
             - name: piazza-data
               mountPath: /data
+          startupProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 12
           livenessProbe:
             httpGet:
               path: /health
               port: 8000
-            initialDelaySeconds: 10
             periodSeconds: 30
             timeoutSeconds: 5
             failureThreshold: 3
@@ -45,7 +62,6 @@ spec:
             httpGet:
               path: /health
               port: 8000
-            initialDelaySeconds: 5
             periodSeconds: 10
             timeoutSeconds: 3
             failureThreshold: 3
@@ -56,11 +72,12 @@ spec:
             limits:
               memory: "256Mi"
               cpu: "500m"
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
       volumes:
         - name: piazza-data
           persistentVolumeClaim:
             claimName: piazza-pvc
-      securityContext:
-        runAsNonRoot: true
-        runAsUser: 1000
-        fsGroup: 1000

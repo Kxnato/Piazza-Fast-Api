@@ -45,3 +45,13 @@
 - Key decision/problem: Enforce author from JWT `sub`; compare expiry in UTC (`current_time >= expires_at`); reject naive expiry timestamps (422).
 - Related commits: (this phase)
 - Sources/assistance: Assignment spec; no external complete solution used.
+
+### 2026-12-12 — Phase 5 (Kubernetes deployment)
+- Work completed: Reworked the GKE manifests for a reproducible deployment: ConfigMap for non-secret settings, Secret removed from kustomize (created out-of-band), absolute PVC database path, single replica + `Recreate`, LoadBalancer Service, hardened pod/container security contexts, startup/liveness/readiness probes, and UID/GID 1000 aligned between the Dockerfile and Pod.
+- Key decision/problem: `kubectl apply -k` must not overwrite the real `JWT_SECRET_KEY`, so `secret.example.yaml` is documentation and `secret.yaml` is no longer a kustomize resource. `DATABASE_URL` was moved to the ConfigMap as `sqlite:////data/piazza.db` (four slashes) so SQLite uses the mounted PVC instead of `/app/data`.
+- Verification tooling: Added `scripts/k8s_smoke_test.py` (`health`/`seed`/`verify`) to prove users, post, like and comments survive Pod replacement and image updates; added static manifest tests; documented the evidence template in `docs/phase5-evidence.md`.
+- Local validation: `kubectl kustomize k8s/` succeeds; `31 passed, 1 warning` with pytest; smoke `seed`/`verify` passed locally and `verify` still passed after a server restart against the same SQLite file.
+- Container validation: built the image locally and confirmed the process runs as UID/GID 1000 with a healthy `/health`; `verify` still passed after deleting and recreating the container with the same named volume at `/data`.
+- Outstanding (environment-dependent): actual GKE apply, LoadBalancer check, Pod-deletion test and versioned rollout require a configured GCP project/cluster; no cluster context or `gcloud` was available in this environment. No evidence values were fabricated.
+- Related commits: (not committed; intentionally not pushed)
+- Sources/assistance: Assignment spec and Kubernetes documentation; no external complete solution used.

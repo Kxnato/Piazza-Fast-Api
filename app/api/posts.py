@@ -1,6 +1,7 @@
 ﻿from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from starlette import status
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -22,7 +23,7 @@ from app.schemas.reaction import ReactionRequest, ReactionResponse
 router = APIRouter(prefix="/posts", tags=["posts"])
 
 
-@router.post("", response_model=PostResponse, status_code=201)
+@router.post("", response_model=PostResponse, status_code=status.HTTP_201_CREATED)
 def create_post_endpoint(
     post_data: PostCreate,
     current_user: User = Depends(get_current_user),
@@ -34,15 +35,20 @@ def create_post_endpoint(
 
 @router.get("", response_model=List[PostResponse])
 def browse_posts(
-    topic: Optional[str] = Query(None),
-    status_filter: Optional[str] = Query(None, alias="status"),
-    current_user: User = Depends(get_current_user),
+    topic: Optional[str] = Query(None, description="Filter by topic"),
+    status_filter: Optional[str] = Query(None, description="Filter by status: Live or Expired", alias="status"),
     db: Session = Depends(get_db),
 ) -> List[PostResponse]:
     if topic is not None and topic not in VALID_TOPICS:
-        raise HTTPException(status_code=422, detail=f"Invalid topic. Must be one of: {', '.join(sorted(VALID_TOPICS))}")
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=f"Invalid topic. Must be one of: {', '.join(sorted(VALID_TOPICS))}"
+        )
     if status_filter is not None and status_filter not in {"Live", "Expired"}:
-        raise HTTPException(status_code=422, detail="Invalid status. Must be 'Live' or 'Expired'")
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Invalid status. Must be 'Live' or 'Expired'"
+        )
 
     posts = get_posts(db, topic_filter=topic, status_filter=status_filter)
     return [build_post_response(p, db) for p in posts]
@@ -51,12 +57,14 @@ def browse_posts(
 @router.get("/{post_id}", response_model=PostResponse)
 def get_post(
     post_id: int,
-    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> PostResponse:
     post = get_post_by_id(db, post_id)
     if post is None:
-        raise HTTPException(status_code=404, detail="Post not found")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Post not found"
+        )
     return build_post_response(post, db)
 
 
@@ -71,7 +79,7 @@ def react_to_post(
     return ReactionResponse(**result)
 
 
-@router.post("/{post_id}/comments", response_model=CommentResponse, status_code=201)
+@router.post("/{post_id}/comments", response_model=CommentResponse, status_code=status.HTTP_201_CREATED)
 def add_comment_endpoint(
     post_id: int,
     comment_data: CommentCreate,

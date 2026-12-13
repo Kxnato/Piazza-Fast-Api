@@ -3,10 +3,12 @@ kind: PersistentVolumeClaim
 metadata:
   name: piazza-pvc
   namespace: piazza
+  labels:
+    app: piazza-api
 spec:
+  # ReadWriteOnce is sufficient: the Deployment runs a single replica.
   accessModes:
     - ReadWriteOnce
   resources:
     requests:
       storage: 1Gi
-  storageClassName: standard-rwo

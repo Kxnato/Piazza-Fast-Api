@@ -1,7 +1,7 @@
 apiVersion: v1
 kind: Service
 metadata:
-  name: piazza-api-service
+  name: piazza-api
   namespace: piazza
   labels:
     app: piazza-api
